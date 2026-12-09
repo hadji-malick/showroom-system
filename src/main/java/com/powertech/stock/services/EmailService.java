@@ -283,6 +283,97 @@ public class EmailService {
             throw e;
         }
     }
+
+    public void envoyerProforma(String to, String clientNom, String numero, String messagePerso,
+                                String pdfBase64, String replyToEmail, String replyToName) throws Exception {
+        String nomFichier = "Facture-proforma-" + numero + ".pdf";
+        String sujet = "Facture proforma " + numero + " - Powertech Engineering Group";
+        String nomClientHtml = clientNom == null || clientNom.isBlank()
+                ? ""
+                : "<p>Bonjour " + echapperHtml(clientNom) + ",</p>";
+        String messageHtml = messagePerso == null
+                ? ""
+                : echapperHtml(messagePerso)
+                        .replace("\r\n", "\n")
+                        .replace('\r', '\n')
+                        .replace("\n", "<br>");
+        String corps = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head>"
+            + "<body style=\"margin:0;padding:0;background:#f1f5f9;font-family:Arial,sans-serif;\">"
+            + "<div style=\"max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;\">"
+            + "<div style=\"background:#0f172a;padding:20px 28px;border-bottom:4px solid #f47b20;\">"
+            + "<div style=\"color:#ffffff;font-size:20px;font-weight:bold;\">POWERTECH ENGINEERING GROUP</div>"
+            + "<div style=\"color:#f47b20;font-size:13px;margin-top:4px;\">Facture proforma n° "
+            + echapperHtml(numero) + "</div></div>"
+            + "<div style=\"padding:28px;color:#1e293b;font-size:15px;line-height:1.6;\">"
+            + nomClientHtml + messageHtml + "</div>"
+            + "<div style=\"padding:16px 28px;background:#f8fafc;color:#64748b;font-size:12px;\">"
+            + "La facture proforma est jointe à ce message au format PDF.<br>"
+            + "Powertech Engineering Group - Dakar, Sénégal - (+221) 766432045</div>"
+            + "</div></body></html>";
+
+        sendViaBrevoAvecPiece(to, sujet, corps, nomFichier, pdfBase64, replyToEmail, replyToName);
+    }
+
+    private String echapperHtml(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    private void sendViaBrevoAvecPiece(String to, String subject, String htmlContent, String nomFichier,
+                                       String pdfBase64, String replyToEmail, String replyToName) throws Exception {
+        try {
+            org.springframework.web.client.RestTemplate rt = new org.springframework.web.client.RestTemplate();
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            java.util.Map<String, Object> payload = new java.util.HashMap<>();
+
+            java.util.Map<String, String> sender = new java.util.HashMap<>();
+            sender.put("email", senderEmail);
+            sender.put("name", senderName);
+            payload.put("sender", sender);
+
+            java.util.Map<String, String> toItem = new java.util.HashMap<>();
+            toItem.put("email", to);
+            payload.put("to", java.util.List.of(toItem));
+
+            if (replyToEmail != null && !replyToEmail.isBlank()) {
+                java.util.Map<String, String> reply = new java.util.HashMap<>();
+                reply.put("email", replyToEmail);
+                if (replyToName != null && !replyToName.isBlank()) {
+                    reply.put("name", replyToName);
+                }
+                payload.put("replyTo", reply);
+            }
+
+            payload.put("subject", subject);
+            payload.put("htmlContent", htmlContent);
+            payload.put("attachment", java.util.List.of(java.util.Map.of(
+                    "name", nomFichier,
+                    "content", pdfBase64
+            )));
+
+            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+            headers.set("api-key", brevoApiKey);
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+            org.springframework.http.HttpEntity<String> entity =
+                    new org.springframework.http.HttpEntity<>(mapper.writeValueAsString(payload), headers);
+            org.springframework.http.ResponseEntity<String> response =
+                    rt.postForEntity("https://api.brevo.com/v3/smtp/email", entity, String.class);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                throw new IllegalStateException("Brevo API returned " + response.getStatusCode().value());
+            }
+            logger.info("Proforma envoyée via Brevo à {} (status {})", to, response.getStatusCode().value());
+        } catch (Exception e) {
+            logger.error("Erreur envoi proforma via Brevo à {}: {}", to, e.getMessage());
+            throw e;
+        }
+    }
+
     // Email : Devis soumis par le fournisseur (au stock manager)
     public void envoyerDevisSoumis(String emailStockManager, String numeroCommande, String fournisseurNom) {
         try {
