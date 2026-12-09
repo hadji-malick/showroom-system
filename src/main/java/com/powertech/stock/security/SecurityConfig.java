@@ -66,6 +66,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/auth/login").permitAll()
+                .requestMatchers("/api/health").permitAll()
                 // Routes publiques : liens envoyés par email aux fournisseurs, identifiés par token, sans compte utilisateur
                 .requestMatchers(
                     "/api/commandes/confirmer/**",
