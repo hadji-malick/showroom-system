@@ -29,7 +29,7 @@ public class ProformaController {
     @Autowired
     private EmailService emailService;
 
-    @PreAuthorize("hasAnyAuthority('TECHNICO_COMMERCIAL','ROLE_TECHNICO_COMMERCIAL','ADMIN','ROLE_ADMIN','DIRECTEUR','ROLE_DIRECTEUR')")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/envoyer")
     public ResponseEntity<Map<String, String>> envoyer(
             @Valid @RequestBody ProformaEmailRequest request,
